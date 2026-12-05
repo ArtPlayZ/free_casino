@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Crash Game</title>
+  <style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  background: #0f1923;
+  color: #fff;
+  font-family: 'Segoe UI', Arial, sans-serif;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+}
+
+.game-container {
+  width: 800px;
+  background: #1a2c38;
+  border-radius: 16px;
+  padding: 24px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+}
+
+h1 {
+  text-align: center;
+  margin-bottom: 16px;
+  font-size: 28px;
+  color: #00e701;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+}
+
+.canvas-wrapper {
+  background: #0f1923;
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 20px;
+  position: relative;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+}
+
+.multiplier-display {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 64px;
+  font-weight: 900;
+  text-shadow: 0 0 20px rgba(0,0,0,0.8);
+  pointer-events: none;
+  transition: color 0.2s;
+}
+
+.multiplier-display.flying {
+  color: #00e701;
+}
+
+.multiplier-display.crashed {
+  color: #ff1744;
+}
+
+.multiplier-display.waiting {
+  color: #888;
+  font-size: 36px;
+}
+
+.controls {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.bet-panel {
+  flex: 1;
+  background: #0f1923;
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.bet-panel label {
+  display: block;
+  margin-bottom: 8px;
+  color: #8899aa;
+  font-size: 14px;
+}
+
+.bet-panel input {
+  width: 100%;
+  padding: 12px;
+  background: #1a2c38;
+  border: 2px solid #2a3f50;
+  border-radius: 8px;
+  color: #fff;
+  font-size: 18px;
+  outline: none;
+}
+
+.bet-panel input:focus {
+  border-color: #00e701;
+}
+
+.action-buttons {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.btn {
+  flex: 1;
+  padding: 16px;
+  border: none;
+  border-radius: 12px;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  transition: all 0.2s;
+}
+
+.btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+}
+
+.btn:active {
+  transform: translateY(0);
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.btn-bet {
+  background: #00e701;
+  color: #000;
+}
+
+.btn-cashout {
+  background: #ff9100;
+  color: #000;
+}
+
+.btn-auto {
+  background: #2196f3;
+  color: #fff;
+}
+
+.balance-display {
+  text-align: center;
+  padding: 12px;
+  background: #0f1923;
+  border-radius: 12px;
+  margin-bottom: 16px;
+}
+
+.balance-display span {
+  font-size: 24px;
+  font-weight: 700;
+  color: #00e701;
+}
+
+.history {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.history-item {
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.history-item.green {
+  background: rgba(0, 231, 1, 0.2);
+  color: #00e701;
+}
+
+.history-item.red {
+  background: rgba(255, 23, 68, 0.2);
+  color: #ff1744;
+}
+
+.status-message {
+  text-align: center;
+  padding: 12px;
+  font-size: 16px;
+  color: #8899aa;
+  min-height: 44px;
+}
+
+.status-message.win {
+  color: #00e701;
+  font-weight: 700;
+}
+
+.status-message.lose {
+  color: #ff1744;
+}
+
+.auto-cashout {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.auto-cashout input {
+  width: 80px;
+  padding: 8px;
+  background: #1a2c38;
+  border: 2px solid #2a3f50;
+  border-radius: 6px;
+  color: #fff;
+  font-size: 14px;
+  outline: none;
+}
+
+.auto-cashout label {
+  color: #8899aa;
+  font-size: 13px;
+}
+  </style>
+</head>
+<body>
+  <div class="game-container">
+
+  <h1>🚀 Crash</h1>
+
+  <div class="balance-display">
+  Баланс: <span id="balance">1000.00</span> ₽
+  </div>
+
+  <div class="canvas-wrapper">
+  <canvas id="gameCanvas" width="750" height="350"></canvas>
+  <div class="multiplier-display waiting" id="multiplierDisplay">Ожидание ставки...</div>
+  </div>
+
+  <div class="controls">
+  <div class="bet-panel">
+  <label>Сумма ставки (₽)</label>
+  <input type="number" id="betAmount" value="10" min="1" max="10000">
+  </div>
+
+  <div class="bet-panel">
+  <label>Авто-вывод (x)</label>
+  <input type="number" id="autoCashout" value="2.00" min="1.01" step="0.01">
+  <div class="auto-cashout">
+  <input type="number" id="autoCashoutInput" value="2.00" min="1.01" step="0.01">
+  <label>автовывод</label>
+  </div>
+  </div>
+  </div>
+
+  <div class="action-buttons">
+  <button class="btn btn-bet" id="btnBet">Ставка</button>
+  <button class="btn btn-cashout" id="btnCashout" disabled>Забрать</button>
+  </div>
+
+  <div class="status-message" id="statusMessage">Сделайте ставку и начните игру</div>
+
+  <div>
+  <label style="color: #8899aa; font-size: 14px;">История раундов</label>
+  <div class="history" id="history"></div>
+  </div>
+
+  </div>
+
+  <script>
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const multiplierDisplay = document.getElementById('multiplierDisplay');
+  const balanceDisplay = document.getElementById('balance');
+  const betInput = document.getElementById('betAmount');
+  const autoCashoutInput = document.getElementById('autoCashoutInput');
+  const btnBet = document.getElementById('btnBet');
+  const btnCashout = document.getElementById('btnCashout');
+  const statusMessage = document.getElementById('statusMessage');
+  const historyDiv = document.getElementById('history');
+
+  let balance = 1000;
+  let currentMultiplier = 1.00;
+  let gameRunning = false;
+  let gameCrashed = false;
+  let betPlaced = false;
+  let cashedOut = false;
+  let crashPoint = 1;
+  let startTime = 0;
+  let animationId = null;
+  let roundHistory = [];
+  let betAmount = 0;
+
+  // Points for the graph
+  let graphPoints = [];
+
+  function generateCrashPoint() {
+  // Simple crash point generation with house edge
+  const houseEdge = 0.04; // 4% house edge
+  const r = Math.random();
+  if (r < houseEdge) {
+  return 1.00; // instant crash
+  }
+  return Math.max(1.00, (1 / (1 - r)) * (1 - houseEdge));
+  }
+
+  function updateBalance() {
+  balanceDisplay.textContent = balance.toFixed(2);
+  }
+
+  function addHistory(multiplier) {
+  roundHistory.unshift(multiplier);
+  if (roundHistory.length > 15) roundHistory.pop();
+
+  historyDiv.innerHTML = '';
+  roundHistory.forEach(m => {
+  const item = document.createElement('div');
+  item.className = 'history-item ' + (m >= 2 ? 'green' : 'red');
+  item.textContent = m.toFixed(2) + 'x';
+  historyDiv.appendChild(item);
+  });
+  }
+
+  function drawGraph() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Draw grid
+  ctx.strokeStyle = '#2a3f50';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 10; i++) {
+  const y = canvas.height - (i * canvas.height / 10);
+  ctx.beginPath();
+  ctx.moveTo(0, y);
+  ctx.lineTo(canvas.width, y);
+  ctx.stroke();
+
+  const x = i * canvas.width / 10;
+  ctx.beginPath();
+  ctx.moveTo(x, 0);
+  ctx.lineTo(x, canvas.height);
+  ctx.stroke();
+  }
+
+  if (graphPoints.length < 2) return;
+
+  // Draw curve
+  ctx.beginPath();
+  ctx.strokeStyle = gameCrashed ? '#ff1744' : '#00e701';
+  ctx.lineWidth = 3;
+  ctx.shadowColor = gameCrashed ? '#ff1744' : '#00e701';
+  ctx.shadowBlur = 10;
+
+  graphPoints.forEach((point, i) => {
+  if (i === 0) {
+  ctx.moveTo(point.x, point.y);
+  } else {
+  ctx.lineTo(point.x, point.y);
+  }
+  });
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // Draw rocket at the end
+  if (graphPoints.length > 0) {
+  const lastPoint = graphPoints[graphPoints.length - 1];
+  ctx.font = '24px Arial';
+  ctx.fillText('🚀', lastPoint.x - 12, lastPoint.y - 10);
+  }
+  }
+
+  function updateGraph() {
+  const elapsed = (Date.now() - startTime) / 1000;
+  currentMultiplier = Math.pow(Math.E, 0.07 * elapsed);
+
+  const x = Math.min(elapsed / 30 * canvas.width, canvas.width);
+  const y = canvas.height - ((currentMultiplier - 1) / 20 * canvas.height);
+
+  graphPoints.push({ x: Math.max(0, x), y: Math.max(0, Math.min(canvas.height, y)) });
+
+  // Keep only last 200 points for performance
+  if (graphPoints.length > 200) {
+  graphPoints = graphPoints.slice(-200);
+  }
+
+  drawGraph();
+  }
+
+  function startGame() {
+  betAmount = parseFloat(betInput.value);
+
+  if (isNaN(betAmount) || betAmount <= 0) {
+  statusMessage.textContent = 'Введите корректную сумму ставки';
+  statusMessage.className = 'status-message lose';
+  betPlaced = false;
+  return;
+  }
+
+  if (betAmount > balance) {
+  statusMessage.textContent = 'Недостаточно средств';
+  statusMessage.className = 'status-message lose';
+  betPlaced = false;
+  return;
+  }
+
+  // Deduct bet
+  balance -= betAmount;
+  updateBalance();
+  betPlaced = true;
+
+  // Reset game state
+  gameRunning = true;
+  gameCrashed = false;
+  cashedOut = false;
+  currentMultiplier = 1.00;
+  graphPoints = [];
+  crashPoint = generateCrashPoint();
+  startTime = Date.now();
+
+  // UI updates
+  btnBet.disabled = true;
+  btnCashout.disabled = false;
+  multiplierDisplay.className = 'multiplier-display flying';
+  statusMessage.textContent = 'Ракета летит! Заберите выигрыш до краша!';
+  statusMessage.className = 'status-message';
+
+  // Start animation
+  function gameLoop() {
+  if (!gameRunning) return;
+
+  updateGraph();
+  multiplierDisplay.textContent = currentMultiplier.toFixed(2) + 'x';
+
+  // Check auto cashout
+  const autoCashoutValue = parseFloat(autoCashoutInput.value);
+  if (!isNaN(autoCashoutValue) && currentMultiplier >= autoCashoutValue && betPlaced && !cashedOut) {
+  cashOut();
+  }
+
+  // Check crash
+  if (currentMultiplier >= crashPoint) {
+  crash();
+  return;
+  }
+
+  animationId = requestAnimationFrame(gameLoop);
+  }
+
+  gameLoop();
+  }
+
+  function cashOut() {
+  if (!gameRunning || cashedOut || !betPlaced) return;
+
+  const winAmount = betAmount * currentMultiplier;
+  balance += winAmount;
+  cashedOut = true;
+  betPlaced = false;
+
+  updateBalance();
+
+  statusMessage.textContent = `Вы забрали: ${winAmount.toFixed(2)} ₽ (x${currentMultiplier.toFixed(2)})`;
+  statusMessage.className = 'status-message win';
+
+  btnCashout.disabled = true;
+  multiplierDisplay.textContent = currentMultiplier.toFixed(2) + 'x';
+  }
+
+  function crash() {
+  gameRunning = false;
+  gameCrashed = true;
+  cancelAnimationFrame(animationId);
+
+  multiplierDisplay.className = 'multiplier-display crashed';
+  multiplierDisplay.textContent = crashPoint.toFixed(2) + 'x';
+
+  if (betPlaced && !cashedOut) {
+  statusMessage.textContent = 'Краш! Вы потеряли ставку.';
+  statusMessage.className = 'status-message lose';
+  } else if (cashedOut) {
+  statusMessage.textContent += ' (уже забрали!)';
+  }
+
+  addHistory(crashPoint);
+
+  btnBet.disabled = false;
+  btnCashout.disabled = true;
+
+  // Reset bet flag after a delay
+  setTimeout(() => {
+  betPlaced = false;
+  }, 1000);
+  }
+
+  // Event listeners
+  btnBet.addEventListener('click', () => {
+  if (!gameRunning) {
+  betPlaced = true;
+  startGame();
+  }
+  });
+
+  btnCashout.addEventListener('click', () => {
+  if (gameRunning && betPlaced && !cashedOut) {
+  cashOut();
+  }
+  });
+
+  // Initial draw
+  drawGraph();
+  updateBalance();
+  </script>
+
+  </body>
+  </html>
